@@ -1,0 +1,3 @@
+# Skills installed locally by `npx skills` (sources live in skills/)
+/.claude/skills/
+/skills-lock.json
