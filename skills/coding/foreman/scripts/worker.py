@@ -22,9 +22,11 @@ RULES = """
 ---
 Working rules for this session (nobody is available to answer questions or approve prompts):
 - Do the work yourself; do not hand it to another Claude session.
+- First read CLAUDE.md (or AGENTS.md) here, if present, for the project's conventions.
 - Work only inside the current directory. Change only what the task needs.
 - Besides file edits, these shell commands are pre-approved: {commands}
-  Run each one plainly as its own call. Adding `cd`, `;`, `&&`, `echo` or redirects gets it refused.
+  Run each one exactly as written, as its own call. A trailing ` *` means any arguments may follow;
+  without it, extra arguments are refused. Adding `cd`, `;`, `&&`, `echo` or redirects gets it refused.
 - If something is refused or missing, do not work around it. Finish what you can and report it.
 - Do not commit, push, or switch branches. Leave the changes in the working tree.
 - Do not weaken, skip or delete tests to make them pass.
@@ -99,16 +101,17 @@ def run(args):
     session = state["session"] or str(uuid.uuid4())
     cmd = ["claude", "-p", "--output-format", "json",
            "--session-id" if first else "--resume", session,
-           # Skip the user's personal plugins/hooks/permissions: they can stall an unattended
-           # run by asking questions, or quietly allow more than the user agreed to.
-           "--setting-sources", "project,local", "--strict-mcp-config",
+           # Load no settings files. Personal plugins can stall an unattended run by asking
+           # questions, and a repo's .claude/settings.json can run hooks or allow commands
+           # the user never agreed to. Permissions come only from --allow.
+           "--setting-sources", "", "--strict-mcp-config",
            "--permission-mode", "acceptEdits", "--permission-prompts", "none",
            "--max-budget-usd", str(args.budget),
            "--disallowedTools", "Bash(git commit *)", "Bash(git push *)"]
     if args.model:
         cmd += ["--model", args.model]
     if allow:
-        cmd += ["--allowedTools"] + [r for c in allow for r in (f"Bash({c})", f"Bash({c} *)")]
+        cmd += ["--allowedTools"] + [f"Bash({c})" for c in allow]
 
     # Saved before launch so an interrupted run can still be resumed.
     previous = dict(state)
@@ -150,7 +153,7 @@ a.add_argument("job")
 a.set_defaults(func=new)
 a = sub.add_parser("run")
 a.add_argument("job")
-a.add_argument("--allow", action="append", default=[], metavar="CMD", help="shell command the worker may run, e.g. 'npm test'; repeatable, remembered between rounds")
+a.add_argument("--allow", action="append", default=[], metavar="CMD", help="exact shell command the worker may run, e.g. 'npm test'; end with ' *' to allow any arguments; repeatable, remembered between rounds")
 a.add_argument("--model", help="worker model; omit for the CLI default")
 a.add_argument("--budget", type=float, default=5, help="USD ceiling per run (default 5)")
 a.add_argument("--extra-round", action="store_true", help="go past the fix limit after the user agrees")
